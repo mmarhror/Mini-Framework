@@ -12,13 +12,19 @@ class State {
   }
 
   setState(newState) {
+    // Same object means nothing changed, so skip a useless re-render.
+    if (newState === this.state) return;
+
     this.state = newState;
     this.listeners.forEach((fn) => fn());
   }
 
   dispatch(action, data) {
     const fn = this.actions[action];
-    if (!fn) return;
+    if (!fn) {
+      console.warn(`Unknown action: ${action}`);
+      return;
+    }
 
     const state = fn(this.state, data);
     this.setState(state);

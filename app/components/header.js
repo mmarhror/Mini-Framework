@@ -2,13 +2,13 @@ import { createVnode } from "../../framework/dom.js";
 
 export default function Header(dispatch) {
   function handleKeydown(e) {
-    if (e.key === "Enter") {
-      const trimmed = e.target.value.trim();
-      if (!trimmed || trimmed.length <= 1) return;
+    if (e.key !== "Enter") return;
 
-      dispatch("addTodo", trimmed);
-      e.target.value = "";
-    }
+    const trimmed = e.target.value.trim();
+    if (trimmed.length <= 1) return;
+
+    dispatch("addTodo", trimmed);
+    e.target.value = "";
   }
 
   return createVnode(

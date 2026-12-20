@@ -21,6 +21,9 @@ export function createVnode(tag, attrs = {}, ...children) {
 
 // RENDERING
 
+// Attributes the framework reads itself and never puts on the element.
+const reservedAttrs = new Set(["key", "onMount"]);
+
 // Takes the Vnode and renders it into dom. then calls the onMount function.
 function render(vnode) {
   if (vnode.type === "text") {
@@ -35,11 +38,9 @@ function render(vnode) {
 
   // Set Attributes in all cases.
   for (const key in vnode.attrs) {
-    if (key === "key" || key === "onMount") continue;
+    if (reservedAttrs.has(key)) continue;
 
-    const value = vnode.attrs[key];
-
-    addProp(node, key, value);
+    addProp(node, key, vnode.attrs[key]);
   }
   // Append Children.
   vnode.children.forEach((vchild) => {
@@ -56,20 +57,20 @@ function render(vnode) {
   return node;
 }
 
-let currentVnode = null;
+// Last rendered tree per holder id, so several apps can live on one page.
+const mountedTrees = new Map();
 
 export function mount(vnode, holderId) {
+  const currentVnode = mountedTrees.get(holderId);
+
   if (!currentVnode) {
     const success = initMount(vnode, holderId);
     if (!success) return;
-    //
   } else {
-    const parent = currentVnode.dom.parentNode;
-    patch(parent, currentVnode, vnode);
-    //
+    patch(currentVnode.dom.parentNode, currentVnode, vnode);
   }
 
-  currentVnode = vnode;
+  mountedTrees.set(holderId, vnode);
 }
 
 // INITIAL MOUNT
@@ -146,7 +147,7 @@ function patchElement(elem, oldNode, newNode) {
 
   // Remove deleted prop.
   for (const key in oldAttrs) {
-    if (key === "key" || key === "onMount") continue;
+    if (reservedAttrs.has(key)) continue;
 
     if (!(key in newAttrs)) {
       removeProp(elem, key, oldAttrs[key]);
@@ -155,9 +156,8 @@ function patchElement(elem, oldNode, newNode) {
 
   // Overwrite changed prop.
   for (const key in newAttrs) {
-    if (key === "key" || key === "onMount") continue;
+    if (reservedAttrs.has(key)) continue;
 
-    const value = newAttrs[key];
     if (oldAttrs[key] !== newAttrs[key]) {
       removeProp(elem, key, oldAttrs[key]);
       addProp(elem, key, newAttrs[key]);
@@ -178,18 +178,16 @@ function patchElement(elem, oldNode, newNode) {
   }
 }
 
+// Text nodes count as unkeyed, so a keyed list mixed with text falls back
+// to the index-based diff, which handles every child.
 function childrenKeysStatus(oldChildren, newChildren) {
-  const oldElems = oldChildren.filter((child) => child.type === "element");
-  const newElems = newChildren.filter((child) => child.type === "element");
+  const children = [...oldChildren, ...newChildren];
+  const keyedCount = children.filter(
+    (child) => child.attrs?.key !== undefined,
+  ).length;
 
-  const oldAllKeyed = oldElems.every((child) => child.attrs?.key !== undefined);
-  const newAllKeyed = newElems.every((child) => child.attrs?.key !== undefined);
-
-  const oldSomeKeyed = oldElems.some((child) => child.attrs?.key !== undefined);
-  const newSomeKeyed = newElems.some((child) => child.attrs?.key !== undefined);
-
-  if (oldAllKeyed && newAllKeyed) return "keyed";
-  if (!oldSomeKeyed && !newSomeKeyed) return "unkeyed";
+  if (keyedCount === children.length) return "keyed";
+  if (keyedCount === 0) return "unkeyed";
   return null;
 }
 
@@ -205,29 +203,19 @@ function patchUnkeyedChildren(elem, oldChildren, newChildren) {
 }
 
 function patchKeyedChildren(elem, oldChildren, newChildren) {
-  const oldKeyMap = new Map();
-  oldChildren.forEach((child) => {
-    if (child.type === "text") return;
-    oldKeyMap.set(child.attrs.key, child);
-  });
+  const oldKeyMap = new Map(oldChildren.map((child) => [child.attrs.key, child]));
 
   const usedKeys = new Set();
 
   newChildren.forEach((newChild, i) => {
-    if (newChild.type === "text") return;
-
     const key = newChild.attrs.key;
-    const oldChild = oldKeyMap.get(key);
+    if (usedKeys.has(key)) console.warn(`Duplicate key: ${key}`);
 
-    if (oldChild) {
-      patch(elem, oldChild, newChild);
-    } else {
-      patch(elem, null, newChild);
-    }
+    patch(elem, oldKeyMap.get(key) || null, newChild);
 
     usedKeys.add(key);
 
-    const oldChildAt = elem.children[i];
+    const oldChildAt = elem.childNodes[i];
     if (oldChildAt !== newChild.dom) {
       elem.insertBefore(newChild.dom, oldChildAt || null);
     }
@@ -286,6 +274,12 @@ function addProp(elem, key, value) {
   // DOM Prop
   if (propType) {
     elem[key] = value;
+    return;
+  }
+
+  // Missing or false attribute: the attribute's presence alone would count as on.
+  if (value === false || value === null || value === undefined) {
+    elem.removeAttribute(key);
     return;
   }
 

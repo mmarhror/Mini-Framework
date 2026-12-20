@@ -4,24 +4,22 @@ export default function TodoElement(dispatch, todo, isEditing) {
   let submitted = false;
 
   function handleKeydown(e) {
-    if (e.key === "Enter") {
-      const trimmed = e.target.value.trim();
-      if (!trimmed || trimmed.length <= 1) return;
+    if (e.key !== "Enter") return;
 
-      submitted = true;
-      dispatch("editTodo", { todoId: todo.id, title: trimmed });
-      e.target.value = "";
-    }
+    const trimmed = e.target.value.trim();
+    if (trimmed.length <= 1) return;
+
+    submitted = true;
+    dispatch("editTodo", { todoId: todo.id, title: trimmed });
+    e.target.value = "";
   }
 
-  function handleBlur(e) {
+  function handleBlur() {
     if (submitted) return;
     dispatch("cancelEditing");
   }
 
   function handleMount(elem) {
-    console.log("handleMount called", elem);
-
     elem.focus();
   }
 
@@ -50,8 +48,8 @@ export default function TodoElement(dispatch, todo, isEditing) {
         onClick: () => dispatch("removeTodo", todo.id),
       }),
     ),
-    isEditing
-      ? createVnode("input", {
+    isEditing &&
+      createVnode("input", {
           class: "edit",
           "data-testid": "text-input",
           "aria-label": "Edit todo",
@@ -61,7 +59,6 @@ export default function TodoElement(dispatch, todo, isEditing) {
           onKeydown: handleKeydown,
           onBlur: handleBlur,
           onMount: handleMount,
-        })
-      : null,
+        }),
   ];
 }

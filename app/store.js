@@ -1,4 +1,3 @@
-import { createRouter } from "../framework/router.js";
 import { createState } from "../framework/state.js";
 
 const actions = {
@@ -70,5 +69,3 @@ export const store = createState(
   },
   actions,
 );
-
-export const router = createRouter();

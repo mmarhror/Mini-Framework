@@ -4,19 +4,14 @@ import ToggleAllContainer from "./toggle-all-container.js";
 import TodoList from "./todo-list.js";
 
 function getFilteredTodos(filter, todos) {
-  let filtered = todos;
-
   switch (filter) {
     case "active":
-      filtered = todos.filter((todo) => !todo.completed);
-      break;
-
+      return todos.filter((todo) => !todo.completed);
     case "completed":
-      filtered = todos.filter((todo) => todo.completed);
-      break;
+      return todos.filter((todo) => todo.completed);
+    default:
+      return todos;
   }
-
-  return filtered;
 }
 
 export default function Main(dispatch, { todos, filter, editingId }) {
