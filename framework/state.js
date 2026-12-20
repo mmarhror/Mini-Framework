@@ -3,7 +3,8 @@ class State {
     this.state = initialState;
     this.actions = actions;
     this.listeners = [];
-    
+    this.renderScheduled = false;
+
     this.dispatch = this.dispatch.bind(this);
   }
 
@@ -16,7 +17,15 @@ class State {
     if (newState === this.state) return;
 
     this.state = newState;
-    this.listeners.forEach((fn) => fn());
+
+    // Batch: several dispatches in one task cause a single render.
+    if (this.renderScheduled) return;
+    this.renderScheduled = true;
+
+    queueMicrotask(() => {
+      this.renderScheduled = false;
+      this.listeners.forEach((fn) => fn());
+    });
   }
 
   dispatch(action, data) {
